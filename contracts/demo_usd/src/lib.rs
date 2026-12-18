@@ -10,7 +10,7 @@ use soroban_sdk::{
 };
 
 /// 1,000 tokens at 7 decimals.
-pub const FAUCET_AMOUNT: i128 = 1_000_0000000;
+pub const FAUCET_AMOUNT: i128 = 1_000 * 10_000_000;
 
 const DAY_LEDGERS: u32 = 17_280;
 const TTL_THRESHOLD: u32 = 30 * DAY_LEDGERS;
@@ -82,7 +82,11 @@ impl DemoUsd {
     pub fn faucet(env: Env, to: Address) -> i128 {
         to.require_auth();
         add(&env, &to, FAUCET_AMOUNT);
-        Mint { to, amount: FAUCET_AMOUNT }.publish(&env);
+        Mint {
+            to,
+            amount: FAUCET_AMOUNT,
+        }
+        .publish(&env);
         FAUCET_AMOUNT
     }
 }
@@ -100,12 +104,26 @@ impl TokenInterface for DemoUsd {
             soroban_sdk::panic_with_error!(&env, TokenError::AllowanceExpired);
         }
         let key = Key::Allowance(from.clone(), spender.clone());
-        env.storage().temporary().set(&key, &Allowance { amount, live_until_ledger });
+        env.storage().temporary().set(
+            &key,
+            &Allowance {
+                amount,
+                live_until_ledger,
+            },
+        );
         if amount > 0 {
             let live_for = live_until_ledger - env.ledger().sequence();
-            env.storage().temporary().extend_ttl(&key, live_for, live_for);
+            env.storage()
+                .temporary()
+                .extend_ttl(&key, live_for, live_for);
         }
-        Approve { from, spender, amount, live_until_ledger }.publish(&env);
+        Approve {
+            from,
+            spender,
+            amount,
+            live_until_ledger,
+        }
+        .publish(&env);
     }
 
     fn balance(env: Env, id: Address) -> i128 {
@@ -168,7 +186,9 @@ fn read_balance(env: &Env, id: &Address) -> i128 {
     let key = Key::Balance(id.clone());
     let b = env.storage().persistent().get(&key).unwrap_or(0);
     if b > 0 {
-        env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
     }
     b
 }
@@ -176,8 +196,12 @@ fn read_balance(env: &Env, id: &Address) -> i128 {
 fn write_balance(env: &Env, id: &Address, amount: i128) {
     let key = Key::Balance(id.clone());
     env.storage().persistent().set(&key, &amount);
-    env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
-    env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    env.storage()
+        .instance()
+        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
 fn add(env: &Env, id: &Address, amount: i128) {
@@ -208,7 +232,10 @@ fn spend_allowance(env: &Env, from: &Address, spender: &Address, amount: i128) {
         Some(a) if a.live_until_ledger >= env.ledger().sequence() && a.amount >= amount => {
             env.storage().temporary().set(
                 &key,
-                &Allowance { amount: a.amount - amount, live_until_ledger: a.live_until_ledger },
+                &Allowance {
+                    amount: a.amount - amount,
+                    live_until_ledger: a.live_until_ledger,
+                },
             );
         }
         _ => soroban_sdk::panic_with_error!(env, TokenError::InsufficientAllowance),
@@ -228,7 +255,11 @@ mod test {
         let id = env.register(DemoUsd, ());
         let demo = DemoUsdClient::new(&env, &id);
         let token = TokenClient::new(&env, &id);
-        let (a, b, c) = (Address::generate(&env), Address::generate(&env), Address::generate(&env));
+        let (a, b, c) = (
+            Address::generate(&env),
+            Address::generate(&env),
+            Address::generate(&env),
+        );
         demo.faucet(&a);
         assert_eq!(token.balance(&a), FAUCET_AMOUNT);
         token.transfer(&a, &b, &100);

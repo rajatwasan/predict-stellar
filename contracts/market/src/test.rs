@@ -44,8 +44,14 @@ fn setup<'a>() -> Setup<'a> {
         &AssetConfig {
             sources: vec![
                 &env,
-                SourceConfig { source: Source::Reflector(reflector_id.clone(), symbol_short!("BTC")), max_age: 900 },
-                SourceConfig { source: Source::RedStone(redstone_id.clone()), max_age: 3600 },
+                SourceConfig {
+                    source: Source::Reflector(reflector_id.clone(), symbol_short!("BTC")),
+                    max_age: 900,
+                },
+                SourceConfig {
+                    source: Source::RedStone(redstone_id.clone()),
+                    max_age: 3600,
+                },
             ],
             min_sources: 2,
             max_spread_bps: 50,
@@ -82,12 +88,20 @@ impl<'a> Setup<'a> {
     /// Both oracles report `price` (14 decimals) observed at `ts`.
     fn price(&self, price: i128, ts: u64) {
         self.reflector.set_price(&symbol_short!("BTC"), &price, &ts);
-        self.redstone.set_price(&((price / 1_000_000) as u128), &(ts * 1000));
+        self.redstone
+            .set_price(&((price / 1_000_000) as u128), &(ts * 1000));
     }
     /// "Will BTC be above $50,000?"
     fn create(&self) -> u64 {
         let c = Address::generate(&self.env);
-        self.market.create(&c, &symbol_short!("BTC"), &(50_000 * ONE), &Direction::Above, &LOCK, &RESOLVE)
+        self.market.create(
+            &c,
+            &symbol_short!("BTC"),
+            &(50_000 * ONE),
+            &Direction::Above,
+            &LOCK,
+            &RESOLVE,
+        )
     }
 }
 
@@ -113,8 +127,14 @@ fn full_cycle_yes_wins() {
     assert_eq!(s.market.claimable(&id, &a), 750);
     assert_eq!(s.market.claim(&a, &id), 750); // 300 * 1000 / 400
     assert_eq!(s.market.claim(&c, &id), 250);
-    assert_eq!(s.market.try_claim(&b, &id), Err(Ok(MarketError::NothingToClaim)));
-    assert_eq!(s.market.try_claim(&a, &id), Err(Ok(MarketError::AlreadyClaimed)));
+    assert_eq!(
+        s.market.try_claim(&b, &id),
+        Err(Ok(MarketError::NothingToClaim))
+    );
+    assert_eq!(
+        s.market.try_claim(&a, &id),
+        Err(Ok(MarketError::AlreadyClaimed))
+    );
     assert_eq!(s.token.balance(&a), FAUCET_AMOUNT - 300 + 750);
     assert_eq!(s.token.balance(&s.market.address), 0);
 }
@@ -152,13 +172,28 @@ fn create_refusals() {
     let c = Address::generate(&s.env);
     let btc = symbol_short!("BTC");
     let t = 50_000 * ONE;
-    let r = |asset: &Symbol, thr: i128, lock: u64, res: u64| s.market.try_create(&c, asset, &thr, &Direction::Above, &lock, &res);
-    assert_eq!(r(&symbol_short!("DOGE"), t, LOCK, RESOLVE), Err(Ok(MarketError::AssetNotConfigured)));
-    assert_eq!(r(&btc, 0, LOCK, RESOLVE), Err(Ok(MarketError::InvalidThreshold)));
+    let r = |asset: &Symbol, thr: i128, lock: u64, res: u64| {
+        s.market
+            .try_create(&c, asset, &thr, &Direction::Above, &lock, &res)
+    };
+    assert_eq!(
+        r(&symbol_short!("DOGE"), t, LOCK, RESOLVE),
+        Err(Ok(MarketError::AssetNotConfigured))
+    );
+    assert_eq!(
+        r(&btc, 0, LOCK, RESOLVE),
+        Err(Ok(MarketError::InvalidThreshold))
+    );
     assert_eq!(r(&btc, t, T0, RESOLVE), Err(Ok(MarketError::InvalidTimes))); // lock not in future
     assert_eq!(r(&btc, t, LOCK, LOCK), Err(Ok(MarketError::InvalidTimes))); // resolve == lock
-    assert_eq!(r(&btc, t, LOCK, LOCK + 59), Err(Ok(MarketError::InvalidTimes))); // gap < 60
-    assert_eq!(r(&btc, t, LOCK, T0 + 401 * 86_400), Err(Ok(MarketError::InvalidTimes))); // horizon
+    assert_eq!(
+        r(&btc, t, LOCK, LOCK + 59),
+        Err(Ok(MarketError::InvalidTimes))
+    ); // gap < 60
+    assert_eq!(
+        r(&btc, t, LOCK, T0 + 401 * 86_400),
+        Err(Ok(MarketError::InvalidTimes))
+    ); // horizon
     assert_eq!(r(&btc, t, LOCK, LOCK + 60), Ok(Ok(0)));
     assert_eq!(s.market.market_count(), 1);
 }
@@ -168,13 +203,28 @@ fn deposit_refusals() {
     let s = setup();
     let id = s.create();
     let a = s.user();
-    assert_eq!(s.market.try_deposit(&a, &id, &Side::Yes, &0), Err(Ok(MarketError::InvalidAmount)));
-    assert_eq!(s.market.try_deposit(&a, &id, &Side::Yes, &-5), Err(Ok(MarketError::InvalidAmount)));
-    assert_eq!(s.market.try_deposit(&a, &99, &Side::Yes, &5), Err(Ok(MarketError::MarketNotFound)));
+    assert_eq!(
+        s.market.try_deposit(&a, &id, &Side::Yes, &0),
+        Err(Ok(MarketError::InvalidAmount))
+    );
+    assert_eq!(
+        s.market.try_deposit(&a, &id, &Side::Yes, &-5),
+        Err(Ok(MarketError::InvalidAmount))
+    );
+    assert_eq!(
+        s.market.try_deposit(&a, &99, &Side::Yes, &5),
+        Err(Ok(MarketError::MarketNotFound))
+    );
     // More than the balance: the token transfer fails.
-    assert!(s.market.try_deposit(&a, &id, &Side::Yes, &(FAUCET_AMOUNT + 1)).is_err());
+    assert!(s
+        .market
+        .try_deposit(&a, &id, &Side::Yes, &(FAUCET_AMOUNT + 1))
+        .is_err());
     s.at(LOCK);
-    assert_eq!(s.market.try_deposit(&a, &id, &Side::Yes, &5), Err(Ok(MarketError::MarketLocked)));
+    assert_eq!(
+        s.market.try_deposit(&a, &id, &Side::Yes, &5),
+        Err(Ok(MarketError::MarketLocked))
+    );
 }
 
 #[test]
@@ -187,15 +237,24 @@ fn resolve_refusals_and_window() {
     assert_eq!(s.market.try_resolve(&id), Err(Ok(MarketError::TooEarly)));
     // Guard cannot answer: no prices yet.
     s.at(RESOLVE);
-    assert_eq!(s.market.try_resolve(&id), Err(Ok(MarketError::GuardUnavailable)));
+    assert_eq!(
+        s.market.try_resolve(&id),
+        Err(Ok(MarketError::GuardUnavailable))
+    );
     // Prices older than resolve_time - tolerance are not used.
     s.price(51_000 * ONE, RESOLVE - 601);
-    assert_eq!(s.market.try_resolve(&id), Err(Ok(MarketError::GuardUnavailable)));
+    assert_eq!(
+        s.market.try_resolve(&id),
+        Err(Ok(MarketError::GuardUnavailable))
+    );
     // void is refused while the window is open.
     assert_eq!(s.market.try_void(&id), Err(Ok(MarketError::WindowOpen)));
     s.at(RESOLVE + WINDOW);
     s.price(51_000 * ONE, RESOLVE + WINDOW);
-    assert_eq!(s.market.try_resolve(&id), Err(Ok(MarketError::WindowClosed)));
+    assert_eq!(
+        s.market.try_resolve(&id),
+        Err(Ok(MarketError::WindowClosed))
+    );
     s.market.void(&id);
     assert_eq!(s.market.get_market(&id).status, Status::Void);
     assert_eq!(s.market.try_void(&id), Err(Ok(MarketError::NotOpen)));
@@ -212,9 +271,14 @@ fn guard_error_for_whole_window_refunds_everyone() {
     s.market.deposit(&b, &id, &Side::No, &50);
     // Sources straddle the threshold with a wide spread.
     s.at(RESOLVE + 10);
-    s.reflector.set_price(&symbol_short!("BTC"), &(49_000 * ONE), &RESOLVE);
-    s.redstone.set_price(&((51_000 * ONE / 1_000_000) as u128), &(RESOLVE * 1000));
-    assert_eq!(s.market.try_resolve(&id), Err(Ok(MarketError::GuardUnavailable)));
+    s.reflector
+        .set_price(&symbol_short!("BTC"), &(49_000 * ONE), &RESOLVE);
+    s.redstone
+        .set_price(&((51_000 * ONE / 1_000_000) as u128), &(RESOLVE * 1000));
+    assert_eq!(
+        s.market.try_resolve(&id),
+        Err(Ok(MarketError::GuardUnavailable))
+    );
     s.at(RESOLVE + WINDOW + 1);
     s.market.void(&id);
     assert_eq!(s.market.claim(&a, &id), 100);
@@ -227,12 +291,21 @@ fn depeg_with_wide_spread_still_resolves() {
     let s = setup();
     let c = Address::generate(&s.env);
     // Reuse BTC feeds as a stand-in: "below $50,000" with sources 2% apart.
-    let id = s.market.create(&c, &symbol_short!("BTC"), &(50_000 * ONE), &Direction::Below, &LOCK, &RESOLVE);
+    let id = s.market.create(
+        &c,
+        &symbol_short!("BTC"),
+        &(50_000 * ONE),
+        &Direction::Below,
+        &LOCK,
+        &RESOLVE,
+    );
     s.market.deposit(&s.user(), &id, &Side::Yes, &10);
     s.market.deposit(&s.user(), &id, &Side::No, &10);
     s.at(RESOLVE);
-    s.reflector.set_price(&symbol_short!("BTC"), &(45_000 * ONE), &RESOLVE);
-    s.redstone.set_price(&((46_000 * ONE / 1_000_000) as u128), &(RESOLVE * 1000));
+    s.reflector
+        .set_price(&symbol_short!("BTC"), &(45_000 * ONE), &RESOLVE);
+    s.redstone
+        .set_price(&((46_000 * ONE / 1_000_000) as u128), &(RESOLVE * 1000));
     assert_eq!(s.market.resolve(&id), Status::ResolvedYes);
 }
 
@@ -253,7 +326,10 @@ fn claim_before_settlement_refused() {
     let id = s.create();
     let a = s.user();
     s.market.deposit(&a, &id, &Side::Yes, &40);
-    assert_eq!(s.market.try_claim(&a, &id), Err(Ok(MarketError::NotSettled)));
+    assert_eq!(
+        s.market.try_claim(&a, &id),
+        Err(Ok(MarketError::NotSettled))
+    );
     assert_eq!(s.market.claimable(&id, &a), 0);
 }
 
@@ -288,7 +364,11 @@ enum Outcome {
 }
 
 fn outcome() -> impl Strategy<Value = Outcome> {
-    prop_oneof![Just(Outcome::Yes), Just(Outcome::No), Just(Outcome::GuardDown)]
+    prop_oneof![
+        Just(Outcome::Yes),
+        Just(Outcome::No),
+        Just(Outcome::GuardDown)
+    ]
 }
 
 proptest! {
@@ -299,7 +379,7 @@ proptest! {
     /// winner, and nobody can claim twice.
     #[test]
     fn claims_never_exceed_pool(
-        deposits in prop::collection::vec((0usize..5, any::<bool>(), 1i128..=50_0000000), 1..20),
+        deposits in prop::collection::vec((0usize..5, any::<bool>(), 1i128..=500_000_000), 1..20),
         outcome in outcome(),
     ) {
         let s = setup();

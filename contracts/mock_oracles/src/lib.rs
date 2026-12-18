@@ -50,10 +50,9 @@ impl MockReflector {
         env.storage().instance().set(&Key::Decimals, &decimals);
     }
     pub fn set_price(env: Env, symbol: Symbol, price: i128, timestamp: u64) {
-        env.storage().instance().set(
-            &Key::Price(symbol),
-            &PriceData { price, timestamp },
-        );
+        env.storage()
+            .instance()
+            .set(&Key::Price(symbol), &PriceData { price, timestamp });
     }
     pub fn clear(env: Env, symbol: Symbol) {
         env.storage().instance().remove(&Key::Price(symbol));

@@ -1,0 +1,14 @@
+{
+  "name": "predict-stellar-resolver",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Calls resolve or void on due markets. Holds no special rights; anyone can run it.",
+  "scripts": {
+    "start": "node resolver.mjs",
+    "once": "node resolver.mjs --once"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}
