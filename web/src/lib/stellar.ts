@@ -139,7 +139,7 @@ const MARKET_ERRORS: Record<number, string> = {
   11: 'The market has not settled yet',
   12: 'Nothing to claim',
   13: 'Already claimed',
-  14: 'The price guard cannot answer yet (too few fresh sources, or they disagree). Try again in a minute.',
+  14: 'The price guard cannot answer yet (too few fresh sources, no reading since resolve time, or they disagree). Try again in a minute.',
 };
 
 export function errorText(raw: string): string {
@@ -224,28 +224,39 @@ export interface TxEvent { kind: string; hash: string; ledger: number; when: str
 export async function marketTxs(id: bigint): Promise<TxEvent[]> {
   const latest = await server.getLatestLedger();
   const idXdr = nativeToScVal(id, { type: 'u64' }).toXDR('base64');
-  const start = Math.max(latest.sequence - 120_000, 1);
+  const deployed = (NET as { deployLedger?: number }).deployLedger ?? 0;
+  // RPC keeps ~120,960 ledgers; stay a little inside that.
+  const start = Math.max(deployed, latest.sequence - 115_000, 1);
+  const filters: rpc.Api.EventFilter[] = [{ type: 'contract', contractIds: [NET.market], topics: [['*', idXdr], ['*', idXdr, '*']] }];
   const out: TxEvent[] = [];
+  // The RPC scans a bounded ledger range per call and returns a cursor where it
+  // stopped; the cursor's first part is a TOID whose upper 32 bits are the ledger.
+  const cursorLedger = (c: string) => Number(BigInt(c.split('-')[0]) >> 32n);
   try {
-    const res = await server.getEvents({
-      startLedger: start,
-      filters: [{ type: 'contract', contractIds: [NET.market], topics: [['*', idXdr], ['*', idXdr, '*']] }],
-      limit: 200,
-    });
-    for (const e of res.events) {
-      const kind = String(scValToNative(e.topic[0] as xdr.ScVal));
-      let detail = '';
-      try {
-        const v = scValToNative(e.value as xdr.ScVal) as Record<string, unknown>;
-        if (kind === 'deposit') detail = `${(v.side as Side).tag} ${fmtToken(v.amount as bigint)}`;
-        if (kind === 'claimed') detail = fmtToken(v.amount as bigint);
-        if (kind === 'resolved') detail = `${(v.status as Status).tag} at ${fmtPrice(v.price as bigint)}, ${v.sources} sources`;
-        if (kind === 'voided') detail = Number(v.reason) === 0 ? 'one side empty' : 'no guard answer in window';
-      } catch { /* keep going */ }
-      out.push({ kind, hash: e.txHash, ledger: e.ledger, when: e.ledgerClosedAt, detail });
+    let res = await server.getEvents({ startLedger: start, filters, limit: 100 });
+    for (let page = 0; page < 40; page++) {
+      for (const e of res.events) out.push(toTxEvent(e));
+      if (!res.cursor || cursorLedger(res.cursor) >= res.latestLedger) break;
+      res = await server.getEvents({ cursor: res.cursor, filters, limit: 100 });
     }
   } catch (e) {
     console.warn('getEvents failed', e);
   }
   return out;
+}
+
+/** Raw event data decodes enum variants as ['Name'], not { tag }. */
+const tagOf = (x: unknown) => (Array.isArray(x) ? String(x[0]) : String((x as { tag?: string })?.tag ?? x));
+
+function toTxEvent(e: rpc.Api.EventResponse): TxEvent {
+  const kind = String(scValToNative(e.topic[0] as xdr.ScVal));
+  let detail = '';
+  try {
+    const v = scValToNative(e.value as xdr.ScVal) as Record<string, unknown>;
+    if (kind === 'deposit') detail = `${tagOf(v.side)} ${fmtToken(v.amount as bigint)}`;
+    if (kind === 'claimed') detail = fmtToken(v.amount as bigint);
+    if (kind === 'resolved') detail = `${tagOf(v.status)} at ${fmtPrice(v.price as bigint)}, ${v.sources} sources`;
+    if (kind === 'voided') detail = Number(v.reason) === 0 ? 'one side empty' : 'no guard answer in window';
+  } catch { /* keep going */ }
+  return { kind, hash: e.txHash, ledger: e.ledger, when: e.ledgerClosedAt, detail };
 }

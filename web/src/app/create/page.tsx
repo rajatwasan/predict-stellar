@@ -118,8 +118,9 @@ export default function CreatePage() {
           </label>
           {cfg && (
             <p className="muted small">
-              Staking must close at least {Number(cfg.min_lock_gap) / 60} minutes before resolve time. Prices observed in the{' '}
-              {Number(cfg.price_tolerance) / 60} minutes before resolve time count. Resolution is open for {Number(cfg.resolve_window) / 60} minutes.
+              Staking must close at least {Number(cfg.min_lock_gap) / 60} minutes before resolve time. To resolve, at least one oracle
+              reading must be taken within {Number(cfg.price_tolerance) / 60} minutes before resolve time or later. Resolution is open
+              for {Number(cfg.resolve_window) / 60} minutes, then the market can be voided.
             </p>
           )}
           <button disabled={!!busy} onClick={submit}>{busy === 'custom' ? 'Creating…' : 'Create market'}</button>

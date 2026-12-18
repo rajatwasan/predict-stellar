@@ -106,7 +106,7 @@ function MarketView() {
             <dt>Staking closes</dt><dd>{fmtTime(m.lock_time)}{p === 'open' && <b> · in {countdown(Number(m.lock_time), now)}</b>}</dd>
             <dt>Resolves at</dt><dd>{fmtTime(m.resolve_time)}{(p === 'open' || p === 'locked') && <b> · in {countdown(Number(m.resolve_time), now)}</b>}</dd>
             <dt>Resolve window</dt><dd>{window / 60} minutes, then void</dd>
-            <dt>Prices used</dt><dd>observed after {fmtTime(Number(m.resolve_time) - Number(cfg.price_tolerance))}</dd>
+            <dt>Prices used</dt><dd>each within its source&apos;s max age, at least one taken after {fmtTime(Number(m.resolve_time) - Number(cfg.price_tolerance))}</dd>
           </dl>
 
           <h2>Pool</h2>
@@ -204,8 +204,8 @@ function MarketView() {
             <p className="muted">Asking the guard…</p>
           )}
           <p className="muted small">
-            The guard drops stale sources, needs at least two fresh ones, and refuses if they are more than 0.5% apart,
-            unless all of them are on the same side of the threshold.
+            The guard drops stale sources, needs at least two fresh ones (one of them taken near resolve time), and
+            refuses if they are more than 0.5% apart, unless all of them are on the same side of the threshold.
           </p>
         </section>
       </div>

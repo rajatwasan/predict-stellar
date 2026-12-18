@@ -310,6 +310,27 @@ fn depeg_with_wide_spread_still_resolves() {
 }
 
 #[test]
+fn older_readings_count_when_one_is_recent() {
+    // RedStone and Chainlink publish on deviation or heartbeat, so at resolve time
+    // only Reflector may have a reading after resolve_time - tolerance.
+    let s = setup();
+    let id = s.create();
+    s.market.deposit(&s.user(), &id, &Side::Yes, &10);
+    s.market.deposit(&s.user(), &id, &Side::No, &10);
+    s.at(RESOLVE + 30);
+    s.reflector
+        .set_price(&symbol_short!("BTC"), &(51_000 * ONE), &RESOLVE);
+    s.redstone.set_price(
+        &((51_100 * ONE / 1_000_000) as u128),
+        &((RESOLVE - 1_800) * 1000),
+    );
+    assert_eq!(s.market.resolve(&id), Status::ResolvedYes);
+    let m = s.market.get_market(&id);
+    assert_eq!(m.settle_sources, 2);
+    assert_eq!(m.settle_timestamp, RESOLVE - 1_800);
+}
+
+#[test]
 fn empty_side_voids_on_resolve() {
     let s = setup();
     let id = s.create();

@@ -315,26 +315,21 @@ fn verdict_threshold_is_strict() {
 }
 
 #[test]
-fn verdict_ignores_readings_before_not_before() {
+fn verdict_needs_one_reading_after_not_before() {
     let s = configured();
     set_prices(&s, [ONE, ONE, ONE], [10, 100, 300]);
-    // Only the reflector reading is at or after NOW - 50.
+    // No reading at or after NOW - 5.
     assert_eq!(
         s.guard
-            .try_verdict(&symbol_short!("USDE"), &ONE, &Direction::Below, &(NOW - 50)),
-        Err(Ok(GuardError::NotEnoughSources))
+            .try_verdict(&symbol_short!("USDE"), &ONE, &Direction::Below, &(NOW - 5)),
+        Err(Ok(GuardError::NoRecentReading))
     );
-    assert_eq!(
-        s.guard
-            .verdict(
-                &symbol_short!("USDE"),
-                &ONE,
-                &Direction::Below,
-                &(NOW - 100)
-            )
-            .sources,
-        2
-    );
+    // One recent reading anchors the answer; older ones within max_age still count.
+    let v = s
+        .guard
+        .verdict(&symbol_short!("USDE"), &ONE, &Direction::Below, &(NOW - 50));
+    assert_eq!(v.sources, 3);
+    assert_eq!(v.timestamp, NOW - 300);
 }
 
 #[test]

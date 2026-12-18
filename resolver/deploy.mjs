@@ -89,8 +89,8 @@ async function main() {
 
   const src = (tag, values, max_age) => ({ source: { tag, values }, max_age: BigInt(max_age) });
   const assets = {
-    BTC: { sources: [src('Reflector', [REFLECTOR, 'BTC'], 900), src('RedStone', [REDSTONE_BTC], 3600), src('Chainlink', [CHAINLINK, Buffer.from(CL_BTC, 'hex')], 7200)], min_sources: 2, max_spread_bps: 50 },
-    ETH: { sources: [src('Reflector', [REFLECTOR, 'ETH'], 900), src('RedStone', [REDSTONE_ETH], 3600)], min_sources: 2, max_spread_bps: 50 },
+    BTC: { sources: [src('Reflector', [REFLECTOR, 'BTC'], 900), src('RedStone', [REDSTONE_BTC], 21600), src('Chainlink', [CHAINLINK, Buffer.from(CL_BTC, 'hex')], 7200)], min_sources: 2, max_spread_bps: 50 },
+    ETH: { sources: [src('Reflector', [REFLECTOR, 'ETH'], 900), src('RedStone', [REDSTONE_ETH], 21600)], min_sources: 2, max_spread_bps: 50 },
     XLM: { sources: [src('Reflector', [REFLECTOR, 'XLM'], 900), src('Chainlink', [CHAINLINK, Buffer.from(CL_XLM, 'hex')], 7200)], min_sources: 2, max_spread_bps: 100 },
   };
   for (const [asset, config] of Object.entries(assets)) {
@@ -100,11 +100,12 @@ async function main() {
   }
 
   const token = await deploy('demo_usd');
+  const deployLedger = (await server.getLatestLedger()).sequence;
   const market = await deploy('market', { config: { guard, token, ...MARKET_CONFIG } });
 
   const out = {
     network: 'testnet', rpcUrl: RPC, networkPassphrase: PASSPHRASE,
-    guard, market, token, guardAdmin: kp.publicKey(), deployedAt: new Date().toISOString(),
+    guard, market, token, guardAdmin: kp.publicKey(), deployedAt: new Date().toISOString(), deployLedger,
   };
   mkdirSync(join(root, 'deployments'), { recursive: true });
   writeFileSync(join(root, 'deployments', 'testnet.json'), JSON.stringify(out, null, 2) + '\n');
