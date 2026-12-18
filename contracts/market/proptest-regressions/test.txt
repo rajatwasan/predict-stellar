@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc de7cd275eacb9b6e84bd4cff1cc14727d8c9e0777b4d7af25859ff3abdbf943c # shrinks to deposits = [(2, false, 402963259), (2, false, 9597036742)], outcome = Yes
