@@ -14,8 +14,8 @@
 
 use crate::{Source, DECIMALS};
 use soroban_sdk::{
-    contracttype, symbol_short, vec, Address, BytesN, Env, IntoVal, Symbol, TryFromVal, Val,
-    Vec, I256, U256,
+    contracttype, symbol_short, vec, Address, BytesN, Env, IntoVal, Symbol, TryFromVal, Val, Vec,
+    I256, U256,
 };
 
 #[contracttype]
@@ -70,7 +70,12 @@ fn normalize_ts(ts: u64) -> u64 {
     }
 }
 
-fn call<T: TryFromVal<Env, Val>>(env: &Env, addr: &Address, func: Symbol, args: Vec<Val>) -> Option<T> {
+fn call<T: TryFromVal<Env, Val>>(
+    env: &Env,
+    addr: &Address,
+    func: Symbol,
+    args: Vec<Val>,
+) -> Option<T> {
     match env.try_invoke_contract::<T, soroban_sdk::Error>(addr, &func, args) {
         Ok(Ok(v)) => Some(v),
         _ => None,
@@ -80,8 +85,12 @@ fn call<T: TryFromVal<Env, Val>>(env: &Env, addr: &Address, func: Symbol, args: 
 fn reflector(env: &Env, addr: &Address, symbol: &Symbol) -> Option<(i128, u64)> {
     let decimals: u32 = call(env, addr, symbol_short!("decimals"), vec![env])?;
     let asset = ReflectorAsset::Other(symbol.clone());
-    let data: Option<ReflectorPrice> =
-        call(env, addr, symbol_short!("lastprice"), vec![env, asset.into_val(env)])?;
+    let data: Option<ReflectorPrice> = call(
+        env,
+        addr,
+        symbol_short!("lastprice"),
+        vec![env, asset.into_val(env)],
+    )?;
     let data = data?;
     Some((scale(data.price, decimals)?, data.timestamp))
 }

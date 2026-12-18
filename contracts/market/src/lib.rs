@@ -48,7 +48,13 @@ pub struct Verdict {
 #[allow(dead_code)]
 trait Guard {
     fn is_configured(env: Env, asset: Symbol) -> bool;
-    fn verdict(env: Env, asset: Symbol, threshold: i128, direction: Direction, not_before: u64) -> Verdict;
+    fn verdict(
+        env: Env,
+        asset: Symbol,
+        threshold: i128,
+        direction: Direction,
+        not_before: u64,
+    ) -> Verdict;
 }
 
 // ------------------------------------------------------------------ types
@@ -263,12 +269,27 @@ impl PredictionMarket {
         save_market(&env, &market);
         env.storage().instance().set(&DataKey::Count, &(id + 1));
         bump_instance(&env);
-        Created { id, creator, asset, threshold, direction, lock_time, resolve_time }.publish(&env);
+        Created {
+            id,
+            creator,
+            asset,
+            threshold,
+            direction,
+            lock_time,
+            resolve_time,
+        }
+        .publish(&env);
         Ok(id)
     }
 
     /// Stake `amount` of the stake token on `side`, before `lock_time`.
-    pub fn deposit(env: Env, user: Address, id: u64, side: Side, amount: i128) -> Result<(), MarketError> {
+    pub fn deposit(
+        env: Env,
+        user: Address,
+        id: u64,
+        side: Side,
+        amount: i128,
+    ) -> Result<(), MarketError> {
         user.require_auth();
         if amount <= 0 {
             return Err(MarketError::InvalidAmount);
@@ -281,7 +302,11 @@ impl PredictionMarket {
             return Err(MarketError::MarketLocked);
         }
         let cfg = config(&env);
-        token::TokenClient::new(&env, &cfg.token).transfer(&user, &env.current_contract_address(), &amount);
+        token::TokenClient::new(&env, &cfg.token).transfer(
+            &user,
+            env.current_contract_address(),
+            &amount,
+        );
         let mut p = load_position(&env, id, &user);
         match side {
             Side::Yes => {
@@ -295,7 +320,13 @@ impl PredictionMarket {
         }
         save_market(&env, &m);
         save_position(&env, id, &user, &p);
-        Deposited { id, user, side, amount }.publish(&env);
+        Deposited {
+            id,
+            user,
+            side,
+            amount,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -327,7 +358,11 @@ impl PredictionMarket {
             Ok(Ok(v)) => v,
             _ => return Err(MarketError::GuardUnavailable),
         };
-        m.status = if v.yes { Status::ResolvedYes } else { Status::ResolvedNo };
+        m.status = if v.yes {
+            Status::ResolvedYes
+        } else {
+            Status::ResolvedNo
+        };
         m.settle_price = v.price;
         m.settle_timestamp = v.timestamp;
         m.settle_sources = v.sources;
@@ -376,7 +411,11 @@ impl PredictionMarket {
         p.claimed = true;
         save_position(&env, id, &user, &p);
         let cfg = config(&env);
-        token::TokenClient::new(&env, &cfg.token).transfer(&env.current_contract_address(), &user, &amount);
+        token::TokenClient::new(&env, &cfg.token).transfer(
+            &env.current_contract_address(),
+            &user,
+            &amount,
+        );
         Claimed { id, user, amount }.publish(&env);
         Ok(amount)
     }
@@ -446,14 +485,20 @@ fn config(env: &Env) -> Config {
 
 fn load_market(env: &Env, id: u64) -> Result<Market, MarketError> {
     let key = DataKey::Market(id);
-    let m = env.storage().persistent().get(&key).ok_or(MarketError::MarketNotFound)?;
+    let m = env
+        .storage()
+        .persistent()
+        .get(&key)
+        .ok_or(MarketError::MarketNotFound)?;
     Ok(m)
 }
 
 fn save_market(env: &Env, m: &Market) {
     let key = DataKey::Market(m.id);
     env.storage().persistent().set(&key, m);
-    env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
     bump_instance(env);
 }
 
@@ -467,9 +512,13 @@ fn load_position(env: &Env, id: u64, user: &Address) -> Position {
 fn save_position(env: &Env, id: u64, user: &Address, p: &Position) {
     let key = DataKey::Position(id, user.clone());
     env.storage().persistent().set(&key, p);
-    env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
 fn bump_instance(env: &Env) {
-    env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+    env.storage()
+        .instance()
+        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
 }
