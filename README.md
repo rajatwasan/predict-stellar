@@ -45,7 +45,7 @@ Two contracts in one Rust workspace:
 | Rule | Default | Why |
 |---|---|---|
 | Fresh sources needed | 2 of 3 | Fewer returns `NotEnoughSources` |
-| Maximum age | Set per source | Reflector updates every 5 minutes, Chainlink testnet about hourly, RedStone every 10 minutes to 24 hours, so one global limit does not work |
+| Maximum age | Set per source | Reflector 15 minutes (it updates every 5), Chainlink 2 hours, RedStone 6 hours; they update at very different rates, so one global limit does not work |
 | Maximum spread | 50 basis points | Wider returns `SpreadTooWide`, **unless every source is on the same side of the market's threshold** |
 | Median | Middle of 3, mean of 2 | At 14 decimals |
 | Failing oracle | Skipped | A trap or error in one oracle never fails the guard |
@@ -80,9 +80,14 @@ Rules:
 
 - A winner receives `stake × total_pool / winning_pool`, rounded down. Rounding dust
   stays in the contract (less than one unit per winner, checked by the property test).
-- **Price at resolve time:** `resolve` only uses oracle readings taken at or after
-  `resolve_time − 10 minutes`. A stale price from before staking closed can never
-  settle a market.
+- **Price at resolve time:** every reading must be within its source's max age, and
+  at least one must be taken at or after `resolve_time − 10 minutes`. RedStone and
+  Chainlink publish on price deviation or a heartbeat, so an older timestamp means
+  "has not moved past the oracle's deviation threshold". The recent reading anchors
+  the answer to the resolve time, and the spread check makes the older readings
+  agree with it. Requiring every source to update after resolve time was tried first;
+  on testnet it left markets unresolvable, because RedStone and Chainlink often go
+  20 to 60 minutes without an update.
 - If either side has no stake, `resolve` voids the market.
 - If the guard refuses for the whole 1-hour window, anyone can `void` it.
 - Staking closes at least 5 minutes before resolve time (`min_lock_gap`), so nobody

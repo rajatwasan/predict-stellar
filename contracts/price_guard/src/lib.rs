@@ -81,7 +81,7 @@ pub struct SourceReading {
     pub source: Source,
     /// False when the oracle call failed or returned no price.
     pub ok: bool,
-    /// True when `ok` and the reading is within `max_age` (and `not_before`).
+    /// True when `ok` and the reading is within the source's `max_age`.
     pub fresh: bool,
     /// Price at 14 decimals, 0 when not ok.
     pub price: i128,
@@ -125,6 +125,8 @@ pub enum GuardError {
     AssetNotConfigured = 3,
     AlreadyConfigured = 4,
     InvalidConfig = 5,
+    /// No fresh reading was taken at or after `not_before`.
+    NoRecentReading = 6,
 }
 
 #[contracttype]
@@ -215,14 +217,14 @@ impl PriceGuard {
     /// Every source's current reading, fresh or not. For display.
     pub fn readings(env: Env, asset: Symbol) -> Result<Vec<SourceReading>, GuardError> {
         let config = load_config(&env, &asset)?;
-        Ok(read_all(&env, &config, 0))
+        Ok(read_all(&env, &config))
     }
 
     /// Median of the fresh sources at 14 decimals, refusing when too few are fresh or
     /// they disagree by more than the allowed spread.
     pub fn price(env: Env, asset: Symbol) -> Result<PriceData, GuardError> {
         let config = load_config(&env, &asset)?;
-        let fresh = fresh_readings(&env, &config, 0)?;
+        let fresh = fresh_readings(&env, &config)?;
         let (median, oldest) = median_and_oldest(&fresh);
         if spread_bps(&fresh, median) > config.max_spread_bps as i128 {
             return Err(GuardError::SpreadTooWide);
@@ -234,8 +236,13 @@ impl PriceGuard {
         })
     }
 
-    /// Which side of `threshold` the price is on, using only readings taken at or
-    /// after `not_before` (seconds).
+    /// Which side of `threshold` the price is on.
+    ///
+    /// Every reading used must be within its source's `max_age`, and at least one
+    /// must be taken at or after `not_before` (seconds). Push oracles publish on
+    /// deviation or on a heartbeat, so an older timestamp means "has not moved past
+    /// the oracle's deviation threshold"; the recent reading anchors the answer to
+    /// the resolve time and the spread check makes the older readings agree with it.
     ///
     /// When sources disagree by more than the allowed spread the guard still answers
     /// if every fresh source is on the same side of the threshold, because the outcome
@@ -250,7 +257,10 @@ impl PriceGuard {
         not_before: u64,
     ) -> Result<Verdict, GuardError> {
         let config = load_config(&env, &asset)?;
-        let fresh = fresh_readings(&env, &config, not_before)?;
+        let fresh = fresh_readings(&env, &config)?;
+        if !fresh.iter().any(|r| r.timestamp >= not_before) {
+            return Err(GuardError::NoRecentReading);
+        }
         let (median, oldest) = median_and_oldest(&fresh);
         let mut yes_count = 0u32;
         for r in fresh.iter() {
@@ -294,7 +304,7 @@ fn load_config(env: &Env, asset: &Symbol) -> Result<AssetConfig, GuardError> {
     Ok(config)
 }
 
-fn read_all(env: &Env, config: &AssetConfig, not_before: u64) -> Vec<SourceReading> {
+fn read_all(env: &Env, config: &AssetConfig) -> Vec<SourceReading> {
     let now = env.ledger().timestamp();
     let mut out = Vec::new(env);
     for sc in config.sources.iter() {
@@ -306,7 +316,7 @@ fn read_all(env: &Env, config: &AssetConfig, not_before: u64) -> Vec<SourceReadi
                 SourceReading {
                     source: sc.source.clone(),
                     ok: true,
-                    fresh: age <= sc.max_age && ts >= not_before,
+                    fresh: age <= sc.max_age,
                     price,
                     timestamp: ts,
                 }
@@ -324,13 +334,9 @@ fn read_all(env: &Env, config: &AssetConfig, not_before: u64) -> Vec<SourceReadi
     out
 }
 
-fn fresh_readings(
-    env: &Env,
-    config: &AssetConfig,
-    not_before: u64,
-) -> Result<Vec<SourceReading>, GuardError> {
+fn fresh_readings(env: &Env, config: &AssetConfig) -> Result<Vec<SourceReading>, GuardError> {
     let mut fresh = Vec::new(env);
-    for r in read_all(env, config, not_before).iter() {
+    for r in read_all(env, config).iter() {
         if r.fresh {
             fresh.push_back(r);
         }
