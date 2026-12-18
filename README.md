@@ -14,9 +14,11 @@ including the deployer, can decide an outcome.
 
 Built for Stellar Hacks: Full Orbit (December 2026). **Testnet only.**
 
-- **Live app:** _see [Deployment](#deployment)_
-- **Contracts on testnet:** see [Deployment](#deployment)
+- **Contracts on testnet:** [price guard](https://stellar.expert/explorer/testnet/contract/CCOFS7K5YUGYG56RDST4X2URXXESUKR7ZROB2BPEQXN527OZRF5UC7GT), [market](https://stellar.expert/explorer/testnet/contract/CCG5G7IMURJ4R6GR66PVNXTWEGRJV5DJAFM3AY2PVOLWSBUCTC6LYNSP), [demo token](https://stellar.expert/explorer/testnet/contract/CAA6JX6BKNNTA623G343HVCNFFAVBRXECLVW4ZOFW2NWVA4RP5NEDOZO)
 - **One full cycle on testnet, with transaction hashes:** see [Deployment](#deployment)
+- **Live app:** see [Web app](#web-app)
+
+![Market page after the testnet cycle: settled NO, three oracle readings, every transaction linked](docs/market.png)
 
 ## Who it is for
 
@@ -111,7 +113,7 @@ Rules:
 ### Prerequisites
 
 - Rust (stable) with `rustup target add wasm32v1-none`
-- [Stellar CLI](https://developers.stellar.org/docs/tools/cli) v25.2 or newer:
+- [Stellar CLI](https://developers.stellar.org/docs/tools/cli) v25.2 or newer, to build the Wasm (deploying uses the JS SDK):
   `cargo install --locked stellar-cli` (on Linux, first `apt install libdbus-1-dev pkg-config libudev-dev`)
 - Node.js 22 and `jq`
 - A Stellar wallet set to **testnet** (Freighter, xBull, Albedo, Lobstr, Hana and
@@ -176,7 +178,42 @@ transaction hash to `deployments/testnet-cycle.json`.
 
 ## Deployment
 
-_Filled in by the deploy below._
+Deployed to Stellar **testnet** on 18 December 2026 (`deployments/testnet.json`):
+
+| Contract | ID |
+|---|---|
+| `price_guard` | [`CCOFS7K5YUGYG56RDST4X2URXXESUKR7ZROB2BPEQXN527OZRF5UC7GT`](https://stellar.expert/explorer/testnet/contract/CCOFS7K5YUGYG56RDST4X2URXXESUKR7ZROB2BPEQXN527OZRF5UC7GT) |
+| `market` | [`CCG5G7IMURJ4R6GR66PVNXTWEGRJV5DJAFM3AY2PVOLWSBUCTC6LYNSP`](https://stellar.expert/explorer/testnet/contract/CCG5G7IMURJ4R6GR66PVNXTWEGRJV5DJAFM3AY2PVOLWSBUCTC6LYNSP) |
+| `demo_usd` (stake token) | [`CAA6JX6BKNNTA623G343HVCNFFAVBRXECLVW4ZOFW2NWVA4RP5NEDOZO`](https://stellar.expert/explorer/testnet/contract/CAA6JX6BKNNTA623G343HVCNFFAVBRXECLVW4ZOFW2NWVA4RP5NEDOZO) |
+
+Guard assets: **BTC** (Reflector, RedStone, Chainlink), **ETH** (Reflector,
+RedStone), **XLM** (Reflector, Chainlink). At deploy, the guard read BTC at
+$44,306.96 from all three sources.
+
+### One full cycle on testnet
+
+`resolver/cycle.mjs`, run on 18 December 2026 (`deployments/testnet-cycle.json`):
+market #0, "Will BTC be above $44,306.96 at 10:27:15 UTC?", YES 100 dUSD against NO
+150 dUSD.
+
+| Step | Transaction |
+|---|---|
+| create | [`0a4e68d3e507…`](https://stellar.expert/explorer/testnet/tx/0a4e68d3e50723dabb0f80204b0ae2911bf846f05ce3df8961dfebc0b27f823c) |
+| faucet (YES staker) | [`cd5497c1e615…`](https://stellar.expert/explorer/testnet/tx/cd5497c1e615f671f5fd29dd7676f40664cb6628690a49274b838e742ee7f297) |
+| faucet (NO staker) | [`f7dd957bcdc1…`](https://stellar.expert/explorer/testnet/tx/f7dd957bcdc1551b6cea9c19d4e331b98cae8293878bdd688a6c314788b0de19) |
+| deposit YES 100 | [`c891106b1edb…`](https://stellar.expert/explorer/testnet/tx/c891106b1edbe329ec1166669f76b776300c873965b6c0ecf85815fdf40233ae) |
+| deposit NO 150 | [`bf001698cb5e…`](https://stellar.expert/explorer/testnet/tx/bf001698cb5ea60ef13b8d776fc7a6bad3ab5ec60ab33543d08eecfca23747b2) |
+| resolve: NO, median $44,306.96 from 3 sources | [`d78b5c66a49e…`](https://stellar.expert/explorer/testnet/tx/d78b5c66a49e39a2671975c63d3e2c062a897d0e6f5f416fb2ad3d16f211c314) |
+| claim: NO staker paid 250 dUSD | [`54babad84ebd…`](https://stellar.expert/explorer/testnet/tx/54babad84ebd3443c7e99bcfff4b2424f63b75c23a5c887017c0a66a4e0211aa) |
+
+It resolved 16 seconds after resolve time. The median equalled the threshold exactly
+(RedStone had not moved since the market was created), so the strict comparison
+made it NO.
+
+### Web app
+
+`web/` builds to a static site. `.github/workflows/pages.yml` publishes it to GitHub
+Pages once the repository is public and Pages is set to "GitHub Actions".
 
 ## What is unfinished or mocked
 

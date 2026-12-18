@@ -1,0 +1,45 @@
+{
+  "market": "CCG5G7IMURJ4R6GR66PVNXTWEGRJV5DJAFM3AY2PVOLWSBUCTC6LYNSP",
+  "marketId": "0",
+  "status": "ResolvedNo",
+  "settlePrice": "4430696648830000000",
+  "settleSources": 3,
+  "steps": [
+    {
+      "step": "create",
+      "hash": "0a4e68d3e50723dabb0f80204b0ae2911bf846f05ce3df8961dfebc0b27f823c",
+      "result": "0"
+    },
+    {
+      "step": "faucet yes",
+      "hash": "cd5497c1e615f671f5fd29dd7676f40664cb6628690a49274b838e742ee7f297",
+      "result": "10000000000"
+    },
+    {
+      "step": "faucet no",
+      "hash": "f7dd957bcdc1551b6cea9c19d4e331b98cae8293878bdd688a6c314788b0de19",
+      "result": "10000000000"
+    },
+    {
+      "step": "deposit yes 100",
+      "hash": "c891106b1edbe329ec1166669f76b776300c873965b6c0ecf85815fdf40233ae",
+      "result": null
+    },
+    {
+      "step": "deposit no 150",
+      "hash": "bf001698cb5ea60ef13b8d776fc7a6bad3ab5ec60ab33543d08eecfca23747b2",
+      "result": null
+    },
+    {
+      "step": "resolve",
+      "hash": "d78b5c66a49e39a2671975c63d3e2c062a897d0e6f5f416fb2ad3d16f211c314",
+      "result": "ResolvedNo"
+    },
+    {
+      "step": "claim (no wins)",
+      "hash": "54babad84ebd3443c7e99bcfff4b2424f63b75c23a5c887017c0a66a4e0211aa",
+      "result": "2500000000"
+    }
+  ],
+  "ranAt": "2026-12-18T10:27:36.574Z"
+}
