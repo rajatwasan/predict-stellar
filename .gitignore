@@ -1,0 +1,10 @@
+target/
+node_modules/
+.next/
+out/
+.env
+.env.local
+*.log
+.stellar/
+deployments/*.secret
+**/test_snapshots/
