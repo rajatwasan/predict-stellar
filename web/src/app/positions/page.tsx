@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { StatusTag } from '@/components/MarketCard';
 import { useMarkets } from '@/components/useMarkets';
 import { useNow } from '@/components/useNow';
 import { useToast } from '@/components/Toast';
 import { useWallet } from '@/components/Wallet';
-import { fmtToken, marketClient, phase, PHASE_LABEL, question, read, write, type Market, type Position } from '@/lib/stellar';
+import { fmtPrice, fmtToken, marketClient, phase, read, write, type Market, type Position } from '@/lib/stellar';
 
 interface Row { m: Market; pos: Position; claimable: bigint }
 
@@ -46,38 +47,68 @@ export default function PositionsPage() {
   }
 
   if (!address) return (
-    <div><h1>My positions</h1><button onClick={() => connect().catch((e) => toast.err(e.message))}>Connect wallet</button></div>
+    <div className="positions">
+      <header className="page-head"><h1>My positions</h1></header>
+      <div className="empty">
+        <h2>Connect a wallet to see your stakes</h2>
+        <p>Your stakes, payouts and anything ready to claim show up here. Use a wallet set to testnet.</p>
+        <button className="btn primary" onClick={() => connect().catch((e) => toast.err(e.message))}>Connect wallet</button>
+      </div>
+    </div>
   );
 
   const window = Number(config?.resolve_window ?? 3600n);
-  const total = rows?.reduce((a, r) => a + r.claimable, 0n) ?? 0n;
+  const ready = rows?.reduce((a, r) => a + (r.pos.claimed ? 0n : r.claimable), 0n) ?? 0n;
+  const staked = rows?.reduce((a, r) => a + r.pos.yes + r.pos.no, 0n) ?? 0n;
+
   return (
-    <div>
-      <h1>My positions</h1>
-      {total > 0n && <p className="highlight-text">{fmtToken(total)} dUSD ready to claim.</p>}
-      {!rows && <p className="muted">Loading positions…</p>}
-      {rows && rows.length === 0 && <p className="muted">No stakes yet. <Link href="/">Browse markets</Link>.</p>}
+    <div className="positions">
+      <header className="page-head"><h1>My positions</h1></header>
       {rows && rows.length > 0 && (
-        <table className="positions">
-          <thead><tr><th>Market</th><th>Status</th><th>YES</th><th>NO</th><th>Claimable</th><th /></tr></thead>
-          <tbody>
-            {rows.map(({ m, pos, claimable }) => {
-              const p = phase(m, now, window);
-              return (
-                <tr key={m.id.toString()}>
-                  <td><Link href={`/market/?id=${m.id}`}>{question(m)}</Link></td>
-                  <td><span className={`badge ${p}`}>{PHASE_LABEL[p]}</span></td>
-                  <td>{fmtToken(pos.yes)}</td>
-                  <td>{fmtToken(pos.no)}</td>
-                  <td>{pos.claimed ? 'claimed' : fmtToken(claimable)}</td>
-                  <td>{!pos.claimed && claimable > 0n && (
-                    <button disabled={!!busy} onClick={() => claim(m.id)}>{busy === m.id.toString() ? 'Claiming…' : 'Claim'}</button>
-                  )}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <dl className="summary num">
+          <div><dt>Markets</dt><dd>{rows.length}</dd></div>
+          <div><dt>Total staked</dt><dd>{fmtToken(staked)} <small>dUSD</small></dd></div>
+          <div className={ready > 0n ? 'ready' : ''}><dt>Ready to claim</dt><dd>{fmtToken(ready)} <small>dUSD</small></dd></div>
+        </dl>
+      )}
+      {!rows && <div className="panel"><div className="skeleton line w70" /><div className="skeleton line w40" /></div>}
+      {rows && rows.length === 0 && (
+        <div className="empty">
+          <h2>No stakes yet</h2>
+          <p>Get 1,000 demo dUSD from the button in the header, then stake YES or NO on any open market.</p>
+          <Link href="/" className="btn primary">Browse markets</Link>
+        </div>
+      )}
+      {rows && rows.length > 0 && (
+        <div className="panel flush">
+          <div className="table-scroll">
+            <table className="data">
+              <thead><tr><th scope="col">Market</th><th scope="col">Status</th><th scope="col" className="r">YES</th><th scope="col" className="r">NO</th><th scope="col" className="r">Payout</th><th scope="col"><span className="sr-only">Action</span></th></tr></thead>
+              <tbody>
+                {rows.map(({ m, pos, claimable }) => {
+                  const p = phase(m, now, window);
+                  return (
+                    <tr key={m.id.toString()}>
+                      <th scope="row">
+                        <Link href={`/market/?id=${m.id}`} className="pos-q">
+                          <span className="asset">{m.asset}</span> {m.direction.tag === 'Above' ? 'above' : 'below'} <span className="num">{fmtPrice(m.threshold)}</span>
+                          <span className="muted num"> #{m.id.toString()}</span>
+                        </Link>
+                      </th>
+                      <td><StatusTag p={p} /></td>
+                      <td className="r num">{fmtToken(pos.yes)}</td>
+                      <td className="r num">{fmtToken(pos.no)}</td>
+                      <td className="r num">{pos.claimed ? 'claimed' : p === 'yes' || p === 'no' || p === 'void' ? fmtToken(claimable) : '—'}</td>
+                      <td className="r">{!pos.claimed && claimable > 0n && (
+                        <button className="btn primary small" disabled={!!busy} onClick={() => claim(m.id)}>{busy === m.id.toString() ? 'Claiming…' : 'Claim'}</button>
+                      )}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </div>
   );
