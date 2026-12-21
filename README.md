@@ -16,7 +16,7 @@ Built for Stellar Hacks: Full Orbit (December 2026). **Testnet only.**
 
 - **Contracts on testnet:** [price guard](https://stellar.expert/explorer/testnet/contract/CCOFS7K5YUGYG56RDST4X2URXXESUKR7ZROB2BPEQXN527OZRF5UC7GT), [market](https://stellar.expert/explorer/testnet/contract/CCG5G7IMURJ4R6GR66PVNXTWEGRJV5DJAFM3AY2PVOLWSBUCTC6LYNSP), [demo token](https://stellar.expert/explorer/testnet/contract/CAA6JX6BKNNTA623G343HVCNFFAVBRXECLVW4ZOFW2NWVA4RP5NEDOZO)
 - **One full cycle on testnet, with transaction hashes:** see [Deployment](#deployment)
-- **Live app:** see [Web app](#web-app)
+- **Live app:** https://rajatwasan.github.io/predict-stellar/ (testnet; connect a wallet set to testnet)
 
 ![Market page after the testnet cycle: settled NO, three oracle readings, every transaction linked](docs/market.png)
 
@@ -121,6 +121,8 @@ Rules:
 
 ### Run the web app against the deployed contracts
 
+The hosted copy is at https://rajatwasan.github.io/predict-stellar/. To run it locally:
+
 ```bash
 cd web && npm install && npm run dev
 ```
@@ -212,8 +214,9 @@ made it NO.
 
 ### Web app
 
-`web/` builds to a static site. `.github/workflows/pages.yml` publishes it to GitHub
-Pages once the repository is public and Pages is set to "GitHub Actions".
+Live at **https://rajatwasan.github.io/predict-stellar/**. `web/` builds to a static
+site, and `.github/workflows/pages.yml` publishes it to GitHub Pages on every push to
+`main` that changes `web/` or `deployments/`.
 
 ## What is unfinished or mocked
 
