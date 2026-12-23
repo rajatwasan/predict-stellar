@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GUARD_ERRORS, guardClient, read, type SourceReading } from '@/lib/stellar';
 
 export interface GuardPrice { price: bigint; timestamp: bigint; sources: number }
@@ -17,22 +17,27 @@ export interface OracleState {
 export function useOracle(asset: string | undefined, refreshMs = 30000): OracleState {
   const [state, setState] = useState<OracleState>({ readings: null, median: null, config: null });
 
-  const load = useCallback(async () => {
-    if (!asset) return;
-    const [readings, median, config] = await Promise.all([
-      read<SourceReading[]>(guardClient(), 'readings', { asset }).catch(() => [] as SourceReading[]),
-      read<GuardPrice>(guardClient(), 'price', { asset }, GUARD_ERRORS).catch((e) => (e as Error).message),
-      read<AssetConfig>(guardClient(), 'asset_config', { asset }).catch(() => null),
-    ]);
-    setState({ readings, median, config });
-  }, [asset]);
-
   useEffect(() => {
+    if (!asset) return;
+    // Set to false when the asset changes or the component unmounts, so an answer
+    // that arrives late for the previous asset never overwrites the current one.
+    let current = true;
+    const load = async () => {
+      const [readings, median, config] = await Promise.all([
+        read<SourceReading[]>(guardClient(), 'readings', { asset }).catch(() => [] as SourceReading[]),
+        read<GuardPrice>(guardClient(), 'price', { asset }, GUARD_ERRORS).catch((e) => (e as Error).message),
+        read<AssetConfig>(guardClient(), 'asset_config', { asset }).catch(() => null),
+      ]);
+      if (current) setState({ readings, median, config });
+    };
     setState({ readings: null, median: null, config: null });
     load();
     const t = setInterval(load, refreshMs);
-    return () => clearInterval(t);
-  }, [load, refreshMs]);
+    return () => {
+      current = false;
+      clearInterval(t);
+    };
+  }, [asset, refreshMs]);
 
   return state;
 }
