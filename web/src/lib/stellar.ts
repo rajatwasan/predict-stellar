@@ -85,13 +85,13 @@ export const guardClient = () => client(NET.guard);
 export const tokenClient = (pk?: string, sign?: Signer) => client(NET.token, pk, sign);
 
 /** Read-only call: simulate and return the decoded result (unwrapping Result types). */
-export async function read<T>(c: Promise<AnyClient>, method: string, args?: object): Promise<T> {
+export async function read<T>(c: Promise<AnyClient>, method: string, args?: object, errors: Record<number, string> = MARKET_ERRORS): Promise<T> {
   const cl = await c;
   const tx = await cl[method](args);
   const r = tx.result as unknown;
   if (r && typeof r === 'object' && 'isOk' in (r as object) && typeof (r as { isOk: unknown }).isOk === 'function') {
     const res = r as { isOk(): boolean; unwrap(): T; unwrapErr(): { message?: string } };
-    if (!res.isOk()) throw new Error(errorText(res.unwrapErr()?.message ?? String(res.unwrapErr())));
+    if (!res.isOk()) throw new Error(errorText(res.unwrapErr()?.message ?? String(res.unwrapErr()), errors));
     return res.unwrap();
   }
   return r as T;
@@ -142,9 +142,18 @@ const MARKET_ERRORS: Record<number, string> = {
   14: 'The price guard cannot answer yet (too few fresh sources, no reading since resolve time, or they disagree). Try again in a minute.',
 };
 
-export function errorText(raw: string): string {
+export const GUARD_ERRORS: Record<number, string> = {
+  1: 'Not enough fresh oracle readings',
+  2: 'The oracles disagree by more than the allowed spread',
+  3: 'The guard has no sources for that asset',
+  4: 'Asset already configured',
+  5: 'Invalid configuration',
+  6: 'No oracle reading since the resolve cut-off yet',
+};
+
+export function errorText(raw: string, errors: Record<number, string> = MARKET_ERRORS): string {
   const m = /Error\(Contract, #(\d+)\)/.exec(raw);
-  if (m && MARKET_ERRORS[Number(m[1])]) return MARKET_ERRORS[Number(m[1])];
+  if (m && errors[Number(m[1])]) return errors[Number(m[1])];
   if (/InsufficientBalance|Error\(Contract, #1\)/.test(raw)) return 'Insufficient balance';
   if (/Account not found/i.test(raw)) return 'Your account is not funded on testnet. Fund it with Friendbot first.';
   return raw.length > 300 ? raw.slice(0, 300) + '…' : raw;
@@ -253,9 +262,9 @@ function toTxEvent(e: rpc.Api.EventResponse): TxEvent {
   let detail = '';
   try {
     const v = scValToNative(e.value as xdr.ScVal) as Record<string, unknown>;
-    if (kind === 'deposit') detail = `${tagOf(v.side)} ${fmtToken(v.amount as bigint)}`;
+    if (kind === 'deposit') detail = `${tagOf(v.side).toUpperCase()} ${fmtToken(v.amount as bigint)}`;
     if (kind === 'claimed') detail = fmtToken(v.amount as bigint);
-    if (kind === 'resolved') detail = `${tagOf(v.status)} at ${fmtPrice(v.price as bigint)}, ${v.sources} sources`;
+    if (kind === 'resolved') detail = `${tagOf(v.status) === 'ResolvedYes' ? 'YES' : 'NO'} at ${fmtPrice(v.price as bigint)}, ${v.sources} sources`;
     if (kind === 'voided') detail = Number(v.reason) === 0 ? 'one side empty' : 'no guard answer in window';
   } catch { /* keep going */ }
   return { kind, hash: e.txHash, ledger: e.ledger, when: e.ledgerClosedAt, detail };
